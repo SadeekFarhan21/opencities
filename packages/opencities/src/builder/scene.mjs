@@ -9,7 +9,7 @@ import { overpass } from "./net.mjs";
 import { layOut, levels, ROADS } from "./roads.mjs";
 import { heightOf, number, ROOFS, rowOf, solemn, STONE, underside } from "./sections.mjs";
 import { cut, slits, piecesOf, roofRow, sharedWalls } from "./mansard.mjs";
-import { cornersOf, coverOf, isOpen, placeModel, replacedBy, roadsOver } from "./models.mjs";
+import { cornersOf, coverOf, heightsAlong, heldBy, isOpen, placeModel, replacedBy, roadsOver } from "./models.mjs";
 import { clip, clipLine, join, landFrom } from "./shapes.mjs";
 
 /** Most green areas a map can hold before it opens too slowly. London has 9,800, and Warsaw's mappers drew every lawn, 32,000 in all. */
@@ -169,7 +169,7 @@ export function buildScene({ center, reach, kind, map, hills = null, bridges = [
     const away = Math.hypot(...middle(ring));
     // The map is a square, like the ground it stands on.
     if (Math.max(...middle(ring).map(Math.abs)) > h * 0.985) continue;
-    found.push({ id: idOf(e), n: e.id, t, official: e.official, ring: cut(ring, holes(e)), outer: ring, size: area(ring), away, box: boxOf(ring) });
+    found.push({ id: idOf(e), n: e.id, t, official: e.official, middle: e.middle, ring: cut(ring, holes(e)), outer: ring, size: area(ring), away, box: boxOf(ring) });
   }
   // Some buildings are on the map twice, once as an outline and once as a group. The first one stays.
   const twins = new Map();
@@ -224,6 +224,8 @@ export function buildScene({ center, reach, kind, map, hills = null, bridges = [
   // Huts above the tree line are one low story, to stand against wind and snow.
   if (hills && treeline < Infinity) { const high = groundFrom(hills); for (const b of found) if (!b.how && high(middle(b.ring)) + hills.low > treeline) b.height = 3.6 + 0.8 * roll(b.n, 1); }
   for (const b of found) if (BOAT.test(b.t.building)) { b.official = null; if (!number(b.t.height)) [b.height, b.how] = [b.t.leisure === "marina" ? 2.5 : 5.5, 0]; }
+  // A roof measured at its middle is right for the shape, but its top is higher when it isn't flat, so the panel doesn't give it.
+  for (const b of found) if (b.middle && (solemn(b.t) || ROOFS[b.t["roof:shape"]])) b.typical = true;
   for (const b of found) b.pieces = solemn(b.t) || ROOFS[b.t["roof:shape"]] ? [] : piecesOf(b);
   const joined = sharedWalls(found.flatMap((b) => (b.pieces.length ? b.pieces : [b])));
   for (const b of found) if (b.official) {
@@ -334,8 +336,8 @@ export function buildScene({ center, reach, kind, map, hills = null, bridges = [
 
   // Every road's height, worked out from what it crosses.
   const up = groundFrom(hills);
-  const twice = (f) => ([x, y]) => f([x * 2, y * 2]), solved = levels(drivable, { to: (q) => p.to(q).map((v) => v / 2), ground: twice(up), wet: twice(wetAt), known });
-  const { roads: paved, decks, banks, posts } = layOut(solved, { wet: twice(wetAt), h, clip: clipLine, simplify });
+  const twice = (f) => ([x, y]) => f([x * 2, y * 2]), solved = levels(drivable, { to: (q) => p.to(q).map((v) => v / 2), ground: twice(up), wet: twice(wetAt), known, seen: heightsAlong(models, p) });
+  const { roads: paved, decks, banks, posts } = layOut(solved, { wet: twice(wetAt), h, clip: clipLine, simplify, held: heldBy(models, p) });
   roads.push(...paved);
   /** The raised road nearest a point in half meters. */
   const heightAt = (q, within = 60) => { let best = within, v = null; for (const [, ...f] of decks) for (let i = 0; i < f.length; i += 3) { const d = Math.hypot(q[0] - f[i], q[1] - f[i + 1]); if (d < best) [best, v] = [d, f[i + 2] / 2]; } return v; };

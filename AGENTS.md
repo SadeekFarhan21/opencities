@@ -11,12 +11,12 @@ Before you add a place, or change how places are made, read [BUILDING.md](BUILDI
 
 Two rules come first:
 
-- **You build the shape, and Exa tells the story.** Never fill in facts about buildings ahead of time. See "What a building's page says".
+- **You build the shape, and the site tells the story.** It looks facts up with Exa, a search service, when someone opens a building. You don't need an Exa account, and you never fill in facts ahead of time. See "What a building's page says".
 - **If you can't find a source for something, leave it out.**
 
 ## Add a city in seven steps
 
-1. **Claim it.** Check `places/`, the open pull requests and the issues, then open a "Suggest or claim a place" issue.
+1. **Claim it.** Check `places/`, the open pull requests and the issues, then open a "Suggest or claim a place" issue. The site shows it as being built within about 15 minutes. That lasts a week, and then for as long as your pull request is open.
 2. **Build it:** `npm run new -- "Portland, Maine"`. See "Add a place" for a big city, a park or a different center.
 3. **Set three things in `place.json`:** `maintainers` with your person's GitHub username, `view` on the best-known landmark, and `landmarks`, the five for the tour.
 4. **Improve two or three landmarks.** Simple shapes are fine, and anyone can add detail later.
@@ -26,10 +26,10 @@ Two rules come first:
 
 `places/fi/turku` ([#31](https://github.com/william-wei-zhu/opencities/pull/31)) is a good one to copy. What we corrected most often:
 
-- **Facts that Exa finds by itself.** Give only the height. Leave out years, architects, floors and materials.
-- **Wikipedia or Wikidata as a source.** Link the building's own site, the city, the architect or the [Skyscraper Center](https://www.skyscrapercenter.com). Without one, leave the number out.
+- **Facts that the site looks up by itself.** Give only the height. Leave out years, architects, floors and materials.
+- **Heights from Wikipedia that were wrong.** Wikipedia is allowed, but the building's own site, the city, the architect or the [Skyscraper Center](https://www.skyscrapercenter.com) is better. We look for a better page when we review.
 - **The wrong username** in `by` or `maintainers`, so the wrong person gets the credit.
-- **A landmark without a `name` in `facts.json`.** Its page stays empty, because Exa has nothing to look up.
+- **A landmark without a `name` in `facts.json`.** The site can't look it up. `npm run ready` adds the name from your list.
 - **A false hill under tall towers.** `npm run check` says where to look.
 
 ## Commands
@@ -77,13 +77,14 @@ Two rules come first:
 | `packages/opencities/src/builder` | Turns open map data into a place |
 | `packages/opencities/src/check.mjs` | The checks |
 | `site/` | opencities.dev (Next.js) |
+| `site/src/lib/claims.ts` | Reads which places people are building now from the open issues and pull requests, for the search and the list of places |
 | `site/src/i18n/` | Every word on the site, one file per language |
-| `site/src/lib/analytics.ts` | Counts visits to opencities.dev with PostHog, without cookies or recordings. It is off unless `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` and `NEXT_PUBLIC_POSTHOG_HOST` are set, so forks and local copies send nothing. Never send what a visitor types: put `ph-no-capture` on anything that shows it. If you change what is sent, change `privacy.posthog` in every language too |
+| `site/src/lib/analytics.ts` | Counts visits to opencities.dev with PostHog, without cookies or recordings. It is off unless `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` and `NEXT_PUBLIC_POSTHOG_HOST` are set, so forks and local copies send nothing. Never send what a visitor types: put `ph-no-capture` on anything that shows it. If you change what is sent, change `privacy.posthog` in every language too. It also counts each browser once as a new explorer (`explorers.ts`, `privacy.count`), and the home page shows the total when `POSTHOG_READ_KEY` is set (`api/explorers`) |
 
 ## Rules on sources
 
 1. **Never copy or trace anything** from Google Maps, Google Earth, Street View, Apple Maps, Bing Maps, Yelp or Tripadvisor. This includes looking at them to draw a shape.
-2. Good sources are the building's or business's own website, city open data, planning and landmark records, and openly licensed photos such as Wikimedia Commons. Search with Exa if you have it. Never cite Wikipedia or Wikidata: follow their links to the page that has the fact, and cite that.
+2. Good sources are the building's or business's own website, city open data, planning and landmark records, and openly licensed photos such as Wikimedia Commons. Any search tool works. Wikipedia and Wikidata are allowed when you find nothing better. Their footnotes often lead to the better page.
 3. Every fact needs the exact page you found it on and the date you looked.
 4. If two good sources disagree, use the more official one and mention it in the pull request.
 5. Never add private phone numbers, home addresses, reviews, ads or anything about private people.
@@ -103,7 +104,7 @@ When someone opens a building, Exa finds its history, facts and what to see insi
 
 - **Never save Exa's answers in this repository,** and never write introductions or translations for buildings.
 - **Don't add a new kind of building fact** to `facts.json`, `about.json` or the commands that make them.
-- **If Exa gets something wrong,** correct that one fact in `facts` in `buildings/<map id>.json`, with its source and `"corrects": "Exa said 1913"`. Without `corrects`, `npm run check` refuses it. It is shown on the page with a link to the source. Do this only for a mistake you saw, not to fill in a page.
+- **If Exa gets something wrong,** correct that one fact in `facts` in `buildings/<map id>.json`, with its source and `"corrects": "the site said 1913"`. Without `corrects`, `npm run check` refuses it. It is shown on the page with a link to the source. Do this only for a mistake you saw, not to fill in a page.
 - Checked facts that people added before this rule stay.
 
 ## Add a building, or improve one
@@ -195,7 +196,7 @@ So a city can have many detailed landmarks and still open quickly. `places/gb/lo
 - `at` is the model's own spot, as `[lat, lon]`.
 - `corners` holds `[east, up, north]` for each corner in whole decimeters from that spot. Each corner is written as the difference from the one before it.
 - `faces` is a list of `["#cdc3b1", "stone", 0, 1, 2, ...]`: a color, a kind (`plain`, `windows`, `glass`, `stone`, `bands`, or `lit`, which glows after dark), then three corner numbers for each triangle.
-- A bridge also needs `road`, with its `height` above the map's zero, its `width`, and the two `ends`, so the map's own road runs across it.
+- A bridge also needs `road`, with its `height` above the map's zero, its `width`, and the two `ends`, so the map's own road runs across it. If you measured the road, add `along`: its middle line from one side to the other, as `[lat, lon, height]` in meters above the map's zero. `npm run roads` and `npm run new` then lay the map's road on those heights, and leave out the map's own posts between the two `ends`, where the model has piers. The line may go on past the ends, over an approach that you measured too. Run `npm run roads` after adding it.
 - `source`, `license` and `notes` are required. The license must be an open one. Credit the project in `sources` in `place.json`, and keep its notice in `DATA-LICENSE.md`.
 - `near` is true when the model has a detailed version. One light model can be at most 600 KB.
 
@@ -337,7 +338,8 @@ A change to walls, trees, cars or the ground is also seen from the street. Press
 - If the Geist font lacks its letters, add fonts for it in `site/src/app/globals.css`, as Korean and Arabic do, and to `OWN` in `site/src/lib/badge.ts` and `FONTS` in `site/scripts/share.mjs` for the pictures. Geist already has every letter of Polish, Turkish and Vietnamese.
 - **Counting:** a language with more forms than English adds them beside `_one` and `_other`, such as `places_few` and `places_many` in Polish. `npm test` says which are missing.
 - **Right to left:** add the language to `RTL` in `site/src/lib/language.ts`. Words, lists and pages turn around, while the map, its buttons and the side panel stay where they are. So use `ms-`, `pe-`, `start-` and `text-start` for anything that holds words, and `left-` and `right-` only for what floats over the map. Turn an arrow with `rtl:-scale-x-100`.
-- **Names that change their endings:** in Polish, Russian, Finnish or Turkish, write "Powrót: {place}" instead of putting the name inside a sentence.
+- **Numbers, dates and countries:** Chrome lacks the data for some languages, such as Nepali, and quietly writes English instead, while Node and the tests get it right. Give such a language another one to borrow from in `localeOf` in `site/src/lib/language.ts`, and look at the page in Chrome.
+- **Names that change their endings:** in Polish, Russian, Finnish or Turkish, write "Powrót: {place}" instead of putting the name inside a sentence. Nepali joins its endings to the name, which `textIn` does by itself.
 - `node site/scripts/share.mjs ja` makes the picture that a shared link shows in that language. Run it for a new language, or after changing its name or tagline.
 - Each language gets its own addresses, such as `/zh` and `/zh/us/boston`, from its code in `LANGUAGES`. A code can also be a country's: `/ar` is the site in Arabic, and `/ar/bariloche` is a city in Argentina. Both work.
 - Translate `docs/contributing/` too, and add the language to the line of links at the top of every guide.
