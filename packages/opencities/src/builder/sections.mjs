@@ -58,6 +58,9 @@ export function underside(t, top) {
   return base >= 2.5 && base < top - 0.5 ? base : 0;
 }
 
+/** Too narrow or too low for rows of windows. Square meters and meters. */
+export const slim = (size, tall) => size < 45 || tall < 2.6;
+
 /** One section: [top, base, roof shape, roof height, slope bearing or 1 for a ridge across, look, wall color, roof color]. Heights are half meters. */
 export function rowOf(t, ring, top, base = 0, bare = solemn(t)) {
   const roof = ROOFS[t["roof:shape"]] ?? 0, size = area(ring);
@@ -67,8 +70,8 @@ export function rowOf(t, ring, top, base = 0, bare = solemn(t)) {
   rise = Math.min(rise, top - base);
   const turn = roof === 4 ? Math.round(number(t["roof:direction"]) ?? 0) : t["roof:orientation"] === "across" ? 1 : 0;
   // 0 picks a facade by height, 1 glass, 2 ribbon windows, 3 no windows.
-  const m = (t["building:material"] ?? "").toLowerCase(), slim = size < 45 || top - base < 2.6 || /monument|memorial|obelisk/i.test(`${t.name} ${t.historic} ${t.man_made}`);
+  const m = (t["building:material"] ?? "").toLowerCase(), thin = slim(size, top - base) || /monument|memorial|obelisk/i.test(`${t.name} ${t.historic} ${t.man_made}`);
   // Metal with many floors is the cladding of a tower with windows. Without them it is a spire or a roof.
-  const look = slim || bare || (/metal|bronze|copper/.test(m) && !(number(t["building:levels"]) >= 10 && top - base > 30)) ? 3 : /concrete.*glass|glass.*concrete/.test(m) ? 2 : /glass/.test(m) ? 1 : 0;
+  const look = thin || bare || (/metal|bronze|copper/.test(m) && !(number(t["building:levels"]) >= 10 && top - base > 30)) ? 3 : /concrete.*glass|glass.*concrete/.test(m) ? 2 : /glass/.test(m) ? 1 : 0;
   return [Math.round(top * 2), Math.round(base * 2), roof, Math.round(rise * 2), turn, look, color(t["building:colour"]) || material(m) || (bare ? STONE : ""), roofColor(t["roof:colour"]) || material(t["roof:material"])];
 }

@@ -181,7 +181,7 @@ try {
     save();
     // Bridges now have measured heights, so the roads that join and cross them are worked out again.
     await refresh(target.replace(/\/$/, "")).catch((e) => say(`Roads kept their shape: ${e.message}`));
-    say(`Measured ${counts.city + counts.scan + counts.sections} buildings (${counts.city} from city records and the scan, ${counts.scan} from the scan alone, ${counts.sections} that the map already drew in sections). ${counts.kept} kept their old height, and ${counts.split} are newly split into sections.`);
+    say(`Measured ${counts.city + counts.scan + counts.sections} buildings (${counts.city} from city records and the scan, ${counts.scan} from the scan alone, ${counts.sections} that the map already drew in sections). ${counts.kept} kept their old height, and ${counts.split} are newly split into sections. ${counts.facts} heights in facts.json changed with them.`);
     if (newer.length) say(`Probably built since the scan, so check these by hand: ${newer.map(([id, was, now]) => `${id} (map ${Math.round(was)} m, scan ${Math.round(now)} m)`).join(", ")}`);
   } else if (command === "roads" && target) await refresh(target.replace(/\/$/, ""));
   else if (command === "border" && target) await addBorder(target.replace(/\/$/, ""));

@@ -1,10 +1,15 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { area } from "../src/builder/geo.mjs";
 import { shapeBridge } from "../src/builder/bridges.mjs";
-import { cells, fromScan, liftDecks, towersOf } from "../src/builder/measure.mjs";
+import { cells, factsAfter, fromScan, liftDecks, lookAgain, towersOf } from "../src/builder/measure.mjs";
 import { EMPTY, withHigh } from "../src/builder/scan.mjs";
-import { color } from "../src/builder/sections.mjs";
+import { color, rowOf } from "../src/builder/sections.mjs";
 
 // A 40 by 40 meter block, in half meters, with a 20 by 20 meter tower in one corner.
 const ring = [[0, 0], [80, 0], [80, 80], [0, 80]], points = [];
@@ -118,4 +123,54 @@ test("a scan that calls towers noise gives their roofs back, without its birds",
   assert.equal(other[7 * n + 7], 4107);
   assert.equal(other[15 * n + 15], EMPTY);
   assert.equal(other[3], 1300);
+});
+
+test("stored heights follow the scan, and a recorded highest point isn't lost", () => {
+  const block = (id, top) => [id, top * 2, 0, 0, 20, 0, 20, 20], part = (id, top) => [top * 2, 0, 0, 0, 0, 0, "", "", 1, id, 0, 0, 20, 0, 20, 20];
+  const buildings = [["floors", 16], ["none", 9], ["near", 97], ["spire", 45], ["unseen", 60], ["nameless", 12], ["lobby", 20]].map(([id, top]) => block(id, top)), parts = [part("lobby", 134.5), part("newer", 12), part("newer", 90)];
+  // 10.8 m is three floors. Nobody recorded it.
+  const facts = { floors: { name: "Hall", height: 10.8 }, none: { name: "House" }, near: { height: 100 }, spire: { height: 58 }, unseen: { height: 10.8 }, lobby: { height: 19.3 }, newer: { height: 10.8 } };
+  const read = new Set([...buildings.filter((b) => b[0] !== "unseen"), ...parts.slice(0, 2)]), late = { floors: { year: "2021-05", height: 10.8 }, none: { year: "2020" }, near: { height: 173.4 } };
+  assert.equal(factsAfter(facts, { buildings, parts }, read), 3);
+  assert.deepEqual(facts, { floors: { name: "Hall", height: 16 }, none: { name: "House", height: 9 }, near: { height: 100 }, spire: { height: 58 }, unseen: { height: 10.8 }, lobby: { height: 134.5 }, newer: { height: 10.8 } });
+  // From the scan's year, or far below its floors: it may have been a building site.
+  assert.equal(factsAfter(late, { buildings, parts }, read, 2021), 1);
+  assert.deepEqual(late, { floors: { year: "2021-05", height: 10.8 }, none: { year: "2020", height: 9 }, near: { height: 173.4 } });
+});
+
+test("a low section that turns out to be a wall gets windows, and what is bare for a reason stays bare", () => {
+  const at = (t, top, base) => { const r = rowOf(t, ring, top, base); return [...r, 1, "w1", ...ring.flat()]; }, glass = { "building:material": "glass" };
+  const after = (p, top, others = []) => { const was = (p[0] - p[1]) / 2; p[0] = top * 2; lookAgain(p, was, [p, ...others]); return p[5]; };
+  const wide = at(glass, 122, 16);
+  // The floor between REN's shops and its tower in Seattle, which the scan step made 80 m tall.
+  assert.equal(after(at(glass, 9.83, 8.18), 92.5, [wide]), 1);
+  assert.equal(after(at({}, 2.5), 14.5), 0);
+  assert.equal(after(at(glass, 9.83, 8.18), 10, [wide]), 3, "still too low");
+  assert.equal(after(at({ "building:material": "metal" }, 2.5), 14.5), 3, "metal");
+  assert.equal(after(at({ historic: "monument" }, 2.5), 14.5), 3, "a monument");
+  assert.equal(after(at({ "roof:shape": "pyramidal" }, 2.5), 14.5), 3, "a spire");
+  assert.equal(after(at({}, 2.5), 14.5, [at({ building: "church" }, 20)]), 3, "a church's low section");
+});
+
+test("measuring a place writes its facts and gives a stretched section its windows", () => {
+  const folder = mkdtempSync(join(tmpdir(), "measure-")), hash = (v, n) => createHash("sha256").update(v).digest("hex").slice(0, n), save = (f, v) => writeFileSync(join(folder, f), v), json = (f) => JSON.parse(readFileSync(join(folder, f), "utf8"));
+  try {
+    const center = [47.6, -122.3], half = 105, n = half * 2, box = (x, y, w) => [x, y, x + w * 2, y, x + w * 2, y + w * 2, x, y + w * 2], grids = Object.fromEntries(["ground", "roof", "plant", "bridge", "other"].map((k) => [k, new Int16Array(n * n).fill(k === "ground" ? 0 : EMPTY)]));
+    const stand = (x, y, w, up) => cells(tower(box(x, y, w)), half, n, (k) => { grids.other[k] = up * 10; }), tower = (f) => f.flatMap((v, i) => (i % 2 ? [] : [[v, f[i + 1]]]));
+    // A hall of three floors that is 20 m tall, and a tower with a thin floor between its shops and its glass, where the scan sees a wall of 60 m.
+    stand(-160, -160, 40, 20); stand(0, 0, 40, 13); stand(0, 0, 34, 60); stand(16, 16, 24, 90);
+    const scan = hash(JSON.stringify(["T_2021", center, half, 10, 1]), 20);
+    for (const [k, g] of Object.entries(grids)) save(`scan-${scan}-${k}.bin`, Buffer.from(g.buffer));
+    save(hash("https://raw.githubusercontent.com/hobuinc/usgs-lidar/master/boundaries/resources.geojson", 32), JSON.stringify({ features: [{ properties: { name: "T_2021" }, geometry: { type: "Polygon", coordinates: [[[-123, 47], [-122, 47], [-122, 48], [-123, 48]]] } }] }));
+    const part = (top, base, look, ring) => [top * 2, base * 2, 0, 0, 0, look, "", "", 1, "w2", ...ring];
+    save("place.json", JSON.stringify({ id: "us/test", name: "Test", center, reach: 100, built: "2026-12-26", counts: {}, sources: [] }));
+    save("scene.json", JSON.stringify({ hills: { half, across: 3, low: 0, steps: Array(9).fill(0) }, buildings: [["w1", 22, ...box(-160, -160, 40)]], parts: [part(8, 0, 1, box(0, 0, 40)), part(10, 8, 3, box(0, 0, 34)), part(88, 10, 1, box(16, 16, 24))], roads: [], land: [], water: [], islands: [] }));
+    save("facts.json", JSON.stringify({ w1: { name: "Hall", height: 10.8 }, w2: { name: "Tower", height: 19.3 } }));
+    save("trees.bin", "");
+    execFileSync(process.execPath, ["--input-type=module", "-e", `const { measure } = await import(${JSON.stringify(new URL("../src/builder/measure.mjs", import.meta.url).href)}); (await measure(${JSON.stringify(folder)}, () => {})).save();`], { env: { ...process.env, OPENCITIES_CACHE: folder } });
+    const { parts } = json("scene.json");
+    assert.deepEqual(json("facts.json"), { w1: { name: "Hall", height: 20 }, w2: { name: "Tower", height: 90 } });
+    assert.deepEqual(parts[1].slice(0, 2), [120, 26]);
+    assert.deepEqual(parts.map((p) => p[5]), [1, 1, 1]);
+  } finally { rmSync(folder, { recursive: true }); }
 });

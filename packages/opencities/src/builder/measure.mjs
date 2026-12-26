@@ -8,6 +8,7 @@ import { area, boxOf, project, simplify, tidy } from "./geo.mjs";
 import { placeModel } from "./models.mjs";
 import { cityRoofs } from "./roofs.mjs";
 import { EMPTY, newestScan, readScan } from "./scan.mjs";
+import { LEVEL, slim } from "./sections.mjs";
 
 const pairs = (f) => { const r = []; for (let i = 0; i < f.length; i += 2) r.push([f[i], f[i + 1]]); return r; };
 const ranked = (list, q) => list[Math.min(list.length - 1, Math.floor(list.length * q))];
@@ -120,8 +121,38 @@ export function sortedOut({ roof, ground }) {
   return roofs > floor / 500;
 }
 
+/**
+ * A section too low for windows has none, but a scan can show that it is a whole wall. Then it gets the look of the largest other section of its building,
+ * so a church or a metal roof stays bare. One with a wall color keeps its look, because metal and stone have a color and a low section can't be told from them.
+ */
+export function lookAgain(p, was, group = []) {
+  const size = (q) => Math.abs(area(pairs(q.slice(10))));
+  if (p[5] !== 3 || p[6] || p[2] || !slim(size(p), was) || slim(size(p), (p[0] - p[1]) / 2)) return;
+  p[5] = group.filter((q) => q !== p).sort((a, b) => size(b) - size(a))[0]?.[5] ?? 0;
+}
+
+/**
+ * Brings the heights in `facts.json` in line with the tallest section of each building, if the scan saw that section or the rest of a tower it belongs to. `read` holds those.
+ * A height worked out from floors, or a missing one, gives way to the scan. A recorded one is the highest point, which a scan can miss, so it only changes
+ * when the roof stands well above it. Then it was the lobby's. A building from the scan's `year` or later may not have been finished, so it stays as it was,
+ * and so does one that the scan has far below its floors.
+ */
+export function factsAfter(facts, { buildings, parts }, read, year = Infinity) {
+  const tallest = new Map();
+  let changed = 0;
+  for (const [id, top, row] of [...buildings.map((b) => [b[0], b[1], b]), ...parts.map((p) => [p[9], p[0], p])]) if (id && top > (tallest.get(id)?.[0] ?? 0)) tallest.set(id, [top, row]);
+  for (const [id, [top, row]] of tallest) {
+    const f = facts[id], was = f?.height, up = top / 2, floors = (was - 0.6) / LEVEL;
+    if (!f || was === up || !read.has(row) || parseInt(f.year) >= year || up < was * 0.6) continue;
+    if (was !== undefined && Math.abs(floors - Math.round(floors)) > 0.01 && up - was <= Math.max(CLOSE, was * 0.1)) continue;
+    f.height = up;
+    changed++;
+  }
+  return changed;
+}
+
 export async function measure(folder, say = console.log) {
-  const open = (f) => JSON.parse(readFileSync(join(folder, f), "utf8")), place = open("place.json"), scene = open("scene.json"), { center } = place;
+  const open = (f) => JSON.parse(readFileSync(join(folder, f), "utf8")), place = open("place.json"), scene = open("scene.json"), facts = open("facts.json"), { center } = place;
   if (!place.built) throw new Error(`${place.name} was measured before this command existed.`);
   if (place.measured) throw new Error(`${place.name} is already measured. To measure it again, build it again with "npm run new" first.`);
   const half = Math.round(place.reach * 1.05), found = await newestScan(center);
@@ -176,12 +207,12 @@ export async function measure(folder, say = console.log) {
     b.covered += most;
   }
 
-  const rows = [], keep = [], counts = { city: 0, scan: 0, kept: 0, split: 0, sections: 0 };
+  const rows = [], keep = [], read = new Set(), counts = { city: 0, scan: 0, kept: 0, split: 0, sections: 0 };
   let group = Math.max(0, ...groups.keys());
-  const parts = (b, sections) => { group++; const [look, wall, roof] = b.row?.slice(5, 8) ?? [0, "", ""]; for (const [ring, top] of sections) rows.push([Math.max(5, Math.round(top * 2)), 0, 0, 0, 0, look, wall, roof, group, b.id, ...ring.flat()]); counts.split++; };
+  const parts = (b, sections) => { group++; const [look, wall, roof] = b.row?.slice(5, 8) ?? [0, "", ""]; for (const [ring, top] of sections) { const p = [Math.max(5, Math.round(top * 2)), 0, 0, 0, 0, look, wall, roof, group, b.id, ...ring.flat()]; lookAgain(p, b.was); read.add(p); rows.push(p); } counts.split++; };
   const newer = [];
   for (const b of homes) {
-    const from = b.from ?? b.row, set = (h) => { from[b.from ? 1 : 0] = Math.max(5, Math.round(h * 2)); (b.from ? keep : rows).push(from); };
+    const from = b.from ?? b.row, set = (h, seen = true) => { from[b.from ? 1 : 0] = Math.max(5, Math.round(h * 2)); if (b.row) lookAgain(from, b.was); if (seen) read.add(from); (b.from ? keep : rows).push(from); };
     if (b.cells && b.covered >= b.cells * 0.6) {
       counts.city++;
       const roofs = b.roofs.map((r) => ({ ...r, ring: tidy(simplify(r.ring.map((p) => p.map(Math.round)), 1)) })).filter((r) => r.ring && area(r.ring) >= 8);
@@ -192,12 +223,12 @@ export async function measure(folder, say = console.log) {
         const ground = under(roofs.flatMap((r) => r.ring)), sections = roofs.map((r) => [r.ring, r.up - ground]);
         if (total < b.cells * 0.92) sections.push([b.ring, sorted[0].up - ground - 0.5]);
         parts(b, sections);
-      } else set((mid?.up ?? b.was + b.ground) - b.ground);
+      } else set((mid?.up ?? b.was + b.ground) - b.ground, Boolean(mid));
       continue;
     }
     const s = fromScan(b.ring, b.got, b.cells);
     // Guesses are rarely this tall, so a recorded height far above the scan means it was built since.
-    if (!s || (b.was > 28 && s.peak - b.ground < b.was * 0.6)) { if (s) newer.push([b.id, b.was, s.peak - b.ground]); counts.kept++; set(b.was); continue; }
+    if (!s || (b.was > 28 && s.peak - b.ground < b.was * 0.6)) { if (s) newer.push([b.id, b.was, s.peak - b.ground]); counts.kept++; set(b.was, false); continue; }
     counts.scan++;
     const towers = s.split > Math.max(8, (s.low - b.ground) * 0.35) ? towersOf(b.ring, b.got.filter((p) => p[2] >= s.line)) : [];
     const share = towers.reduce((t, r) => t + Math.abs(area(r)), 0) / b.size;
@@ -245,10 +276,13 @@ export async function measure(folder, say = console.log) {
     next.forEach(([base, top], i) => {
       const p = g[i];
       p[0] = Math.max(2, Math.round(top * 2)); p[1] = Math.min(p[0] - 1, Math.max(0, Math.round(base * 2))); p[3] = Math.min(p[3], p[0] - p[1]);
+      if (standing || fresh[i] !== null) read.add(p);
     });
+    g.forEach((p, i) => lookAgain(p, old[i][0] - old[i][1], g));
   }
   scene.buildings = keep;
   scene.parts = [...sections, ...rows];
+  counts.facts = factsAfter(facts, scene, read, found.year);
 
   counts.bridges = liftDecks(scan, scene.decks ?? [], at);
   // Supports move with the road they hold up.
@@ -261,6 +295,7 @@ export async function measure(folder, say = console.log) {
     place.sources = [...place.sources, { ...found.source, used: `${sorted ? "Building heights, ground heights and trees" : "Building heights and ground heights"} from the ${found.year} laser scan` }, ...(city ? [city.source] : [])];
     writeFileSync(join(folder, "place.json"), JSON.stringify(place, null, 2) + "\n");
     writeFileSync(join(folder, "scene.json"), JSON.stringify(scene));
+    writeFileSync(join(folder, "facts.json"), `{\n${Object.entries(facts).map(([k, v]) => `${JSON.stringify(k)}:${JSON.stringify(v)}`).join(",\n")}\n}\n`);
     writeFileSync(join(folder, "trees.bin"), trees);
   } };
 }
