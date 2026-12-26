@@ -163,6 +163,12 @@
       "license": "MIT",
       "url": "https://github.com/william-wei-zhu/opencities/blob/main/site/scripts/art/seattle-mopop.mjs",
       "used": "Shape of Museum of Pop Culture"
+    },
+    {
+      "name": "OpenCities, original landmark shapes",
+      "license": "MIT",
+      "url": "https://github.com/william-wei-zhu/opencities/blob/main/site/scripts/art/seattle-king-street-station.mjs",
+      "used": "Shape of King Street Station"
     }
   ],
   "measured": "2026-12-24",
