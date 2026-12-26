@@ -151,6 +151,12 @@
       "license": "MIT",
       "url": "https://github.com/william-wei-zhu/opencities/blob/main/site/scripts/art/seattle.mjs",
       "used": "Shape of Pacific Science Center Arches"
+    },
+    {
+      "name": "OpenCities, original landmark shapes",
+      "license": "MIT",
+      "url": "https://github.com/william-wei-zhu/opencities/blob/main/site/scripts/art/seattle-spheres.mjs",
+      "used": "Shape of Amazon Spheres"
     }
   ],
   "measured": "2026-12-24",
