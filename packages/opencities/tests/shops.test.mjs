@@ -24,6 +24,20 @@ test("opening hours", () => {
   assert.deepEqual(at("Mo-Fr 08:00-17:00, Sa 09:00-12:00", 5, 10), { open: true, at: 720 });
   assert.deepEqual(at("24/7", 3, 3), { open: true });
 });
+test("hours after a comma add to the ones before", () => {
+  const lunch = "Tu-Sa 09:00-13:00, Tu,We,Fr 14:00-18:00, Th 14:00-19:00";
+  assert.deepEqual(at(lunch, 1, 10), { open: true, at: 780 });
+  assert.deepEqual(at(lunch, 3, 18, 30), { open: true, at: 1140 });
+  assert.deepEqual(at("Mo-Fr 09:00-16:00, Mo-Fr 16:00-17:00", 0, 10), { open: true, at: 1020 });
+  // Ones that overlap take their place, like ones after a semicolon, and so does a closed day.
+  assert.deepEqual(readHours("Mo-Su 10:00-18:00, Su 11:00-17:00")[6], [[660, 1020]]);
+  assert.deepEqual(readHours("Mo-Su 10:30-18:30, Tu off")[1], []);
+  assert.deepEqual(readHours("Mo-Fr 09:00-12:00; Fr 10:00-11:00")[4], [[600, 660]]);
+});
+test("holidays are left out, wherever they stand", () => {
+  const all = readHours("Mo-Su 07:00-23:00");
+  for (const h of ["PH,Mo-Su 07:00-23:00", "Mo-Su,PH 07:00-23:00", "Mo-Su 07:00-23:00, PH off", "Mo-Su 07:00-23:00; PH 10:00-12:00"]) assert.deepEqual(readHours(h), all, h);
+});
 test("hours that aren't fully understood claim nothing", () => { for (const h of ["by appointment", "Mo-Fr 11:30+", "Mar-Oct Mo-Su 12:00-22:00", "", "off"]) assert.equal(readHours(h), null, h); });
 test("the time is the place's own", () => assert.deepEqual(nowIn("America/Chicago", new Date("2026-12-24T03:30:00Z")), [2, 21 * 60 + 30]));
 
