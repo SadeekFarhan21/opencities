@@ -57,6 +57,7 @@ async function open(head, folder, place) {
   const files = join(folder, "squares", place.squares.made), base = json(join(files, "base.json"));
   for (const k of LATER) if (Array.isArray(base[k]) ? base[k].length : base[k]) throw new Error(`${head.id} has ${k}, which the shared map can't show yet`);
   if (base.hills?.tunnels) throw new Error(`${head.id} has a tunnel, which the shared map can't show yet`);
+  if (base.hills?.pits) throw new Error(`${head.id} has a square below the street, which the shared map can't show yet`);
   const zero = zeroOf(base.hills, place), level = groundOf(base.hills), things = [];
   const add = (kind, id, rows, ring, high) => { const b = spanOf(ring); things.push({ kind, id, rows, high, size: areaOf(ring) / 4, ring, at: head.degrees((b[0] + b[2]) / 2, (b[1] + b[3]) / 2) }); };
   const known = {};
@@ -64,6 +65,7 @@ async function open(head, folder, place) {
     const rows = json(join(files, `${key}.json`));
     // The most detailed buildings are in files of their own. A full tile holds all of their detail.
     for (const [group, id] of rows.x ?? []) rows.p = [...rows.p.filter((r) => r[8] !== group), ...json(join(files, `${id}.json`))];
+    if (rows.s) rows.p.push(...json(join(files, `${key}-small.json`)).p);
     Object.assign(known, rows.k);
     if (rows.m?.length) throw new Error(`${head.id} has 3D landmarks, which the shared map can't show yet`);
     for (const r of rows.b) add("b", r[1], [r], two(r.slice(3)), r[2] / 2);

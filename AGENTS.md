@@ -27,7 +27,7 @@ Two rules come first:
 `places/fi/turku` ([#31](https://github.com/william-wei-zhu/opencities/pull/31)) is a good one to copy. What we corrected most often:
 
 - **Facts that the site looks up by itself.** Give only the height. Leave out years, architects, floors and materials.
-- **Heights from Wikipedia that were wrong.** Wikipedia is allowed, but the building's own site, the city, the architect or the [Skyscraper Center](https://www.skyscrapercenter.com) is better. We look for a better page when we review.
+- **Heights from Wikipedia that were wrong.** Wikipedia is allowed, but the building's own site, the city, the architect or the [Skyscraper Center](https://www.skyscrapercenter.com) is better.
 - **The wrong username** in `by` or `maintainers`, so the wrong person gets the credit.
 - **A landmark without a `name` in `facts.json`.** The site can't look it up. `npm run ready` adds the name from your list.
 - **A false hill under tall towers.** `npm run check` says where to look.
@@ -53,7 +53,9 @@ Two rules come first:
 | `npm run neighbors -- us/camden` | Check that a place lines up with the maps it overlaps |
 | `npm run tiles -- us/philadelphia us/camden` | Cut places into the tiles of the shared map, for the test page at `/shared-map`. Only needed when you work on the shared map |
 | `npm run ready -- us/portland` | Do everything a new or changed place needs before its pull request, and write the description. The site may be running already, or it starts it |
-| `npm run review -- 31` | For maintainers: prepare the review of a pull request. See [docs/reviewing.md](docs/reviewing.md) |
+| `npm run review -- 31` | For maintainers: prepare the review of a pull request, or of every one that only changes buildings with `npm run review -- buildings`. See [docs/reviewing.md](docs/reviewing.md) |
+| `npm run finish -- 31` | For the owner: merge a reviewed pull request, push, check the live pages and clean up |
+| `npm run tune -- it/rome tune.mp3` | For the owner: check a place's tune, put it in the music store and add it to the list |
 | `npm run check` | Check every place. Add `-- places/us/chicago` for one |
 | `npm test` | Run the tests |
 
@@ -79,7 +81,7 @@ Two rules come first:
 | `site/` | opencities.dev (Next.js) |
 | `site/src/lib/claims.ts` | Reads which places people are building now from the open issues and pull requests, for the search and the list of places |
 | `site/src/i18n/` | Every word on the site, one file per language |
-| `site/src/lib/analytics.ts` | Counts visits to opencities.dev with PostHog, without cookies or recordings. It is off unless `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` and `NEXT_PUBLIC_POSTHOG_HOST` are set, so forks and local copies send nothing. Never send what a visitor types: put `ph-no-capture` on anything that shows it. If you change what is sent, change `privacy.posthog` in every language too. It also counts each browser once as a new explorer (`explorers.ts`, `privacy.count`), and the home page shows the total when `POSTHOG_READ_KEY` is set (`api/explorers`) |
+| `site/src/lib/analytics.ts` | Counts visits to opencities.dev with PostHog, without cookies or recordings. It is off unless `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` and `NEXT_PUBLIC_POSTHOG_HOST` are set, so forks and local copies send nothing. Never send what a visitor types: put `ph-no-capture` on anything that shows it. If you change what is sent, change the `privacy.count` lines in every language too. It also counts each browser once as a new explorer (`explorers.ts`, `privacy.count`), and the home page shows the total when `POSTHOG_READ_KEY` is set (`api/explorers`) |
 
 ## Rules on sources
 
@@ -144,7 +146,7 @@ Find its map id by clicking it on the site, or search `facts.json` for its name.
 - Above about 5,000 triangles, the full shape loads only within about 600 meters. From farther away people see a simple version with the same height, outline and colors, and its small pieces joined together. It may look different, and that is fine.
 - Every section must stay within 15 meters of the building's outline on the map.
 - **Finding heights:** public laser scans are the best source for the height of each wing and tower. In the US, `npm run measure` reads the USGS 3D Elevation Program for every building at once, and in Turku the city's own scan. Many cities elsewhere publish their own, and `builder/turku.mjs` shows how to add one.
-- **See it up close:** with the site running, `node site/scripts/shots.mjs pictures us/chicago/w123456` takes a picture from four sides. It needs a browser, as described under "Improve the look".
+- **See it up close:** with the site running, `node site/scripts/shots.mjs pictures us/chicago/w123456` takes a picture from four sides. Add `night` at the end for the same four after dark. It needs a browser, as described under "Improve the look".
 
 ## Add a famous bridge
 
@@ -190,13 +192,15 @@ So a city can have many detailed landmarks and still open quickly. `places/gb/lo
 - Look at it on the site from far away and up close, and after dark.
 - Never use a model traced or copied from Google, Apple or another closed map. The license must be an open one. Keep the project's notice in `DATA-LICENSE.md`.
 
+**A square below the street.** `pits` in `place.json` cuts the map's ground open, so a sunken square or open stairs can be drawn at their real depth. Read "Cut the ground open" in `BUILDING.md` first.
+
 **Other options, and the fields in `models/<id>.json`**
 
 - `building` is the landmark's map id. `replaces` lists any other map ids the model stands in for. Add `"partly": true` (`--partly`) when it covers only one wing, so the rest of the building stays. Check that the wing's old block doesn't show through.
 - `at` is the model's own spot, as `[lat, lon]`.
 - `corners` holds `[east, up, north]` for each corner in whole decimeters from that spot. Each corner is written as the difference from the one before it.
 - `faces` is a list of `["#cdc3b1", "stone", 0, 1, 2, ...]`: a color, a kind (`plain`, `windows`, `glass`, `stone`, `bands`, or `lit`, which glows after dark), then three corner numbers for each triangle.
-- A bridge also needs `road`, with its `height` above the map's zero, its `width`, and the two `ends`, so the map's own road runs across it. If you measured the road, add `along`: its middle line from one side to the other, as `[lat, lon, height]` in meters above the map's zero. `npm run roads` and `npm run new` then lay the map's road on those heights, and leave out the map's own posts between the two `ends`, where the model has piers. The line may go on past the ends, over an approach that you measured too. Run `npm run roads` after adding it.
+- A bridge also needs `road`, with its `height` above the map's zero, its `width`, and the two `ends`, so the map's own road runs across it. If you measured the road, add `along`: its middle line from one side to the other, as `[lat, lon, height]` in meters above the map's zero. `npm run roads` and `npm run new` then lay the map's road on those heights, and leave out the map's own posts between the two `ends`, where the model has piers. The line may go on past the ends, over an approach that you measured too. Run `npm run roads` after adding it. Heights must be within 200 m of the map's lowest ground.
 - `source`, `license` and `notes` are required. The license must be an open one. Credit the project in `sources` in `place.json`, and keep its notice in `DATA-LICENSE.md`.
 - `near` is true when the model has a detailed version. One light model can be at most 600 KB.
 
@@ -234,7 +238,7 @@ Every city and park follows the same rules, so they all stay fast and can join i
 | **It is fast:** within every limit in "Speed" in `BUILDING.md` | You, with `npm run speed` |
 | **It lists its five landmarks,** and a click opens each one | `npm run check` for the list. You, for the clicks |
 | **It lines up with its neighbors:** ground, bridges and wide roads meet where two maps overlap | `npm run neighbors`. Then you, by crossing both ways |
-| **Its shapes and heights have sources,** no other building facts are filled in, and nothing is copied from Google, Apple, Bing, Yelp or Tripadvisor | `npm run check` for the source and date. A person, for whether they are right |
+| **Its shapes and heights have sources,** no other building facts are filled in, and nothing is copied from Google, Apple, Bing, Yelp or Tripadvisor | `npm run check` for the source and date. You, for whether they are right. A reviewer only looks for what is plainly wrong |
 | **It looks right:** the opening view shows the best-known landmark, and the skyline matches openly licensed photos | You and the person you are helping |
 
 **Add as much detail to a building as you like.** People see it up close, and a simple version from far away. The detail that loads up close doesn't count toward the 10 MB. See "Add a building, or improve one".
@@ -258,6 +262,7 @@ npm run new -- "Kyoto, Japan" --reach 3000
 - `--near` and `--mid` are for wide maps. Each takes a spot, like `--at`, and puts one of the two sharper photos there instead of at the center.
 - `--most` draws more buildings in a dense city, up to 44200. `--photo-year` picks an older aerial photo in France, when the newest shows a building site or an event. Both are kept in `place.json`.
 - If the map shows a tower that isn't finished, add `"unfinished": [{ "id": "w123456", "why": "...", "source": "...", "checked": "2026-12-23" }]` to `place.json` and run the same command again. It stays out until someone removes the line.
+- If the map still tags a finished building as under construction, add `"completed": [{ "id": "w123456", "why": "...", "source": "...", "checked": "2026-12-23" }]` to `place.json` and run the same command again. The builder draws it as the kind of building named in its `construction` tag. In `why`, say what the page in `source` says about its progress. Remove the line once the map agrees.
 - The free map service is sometimes busy. Wait a few minutes and run the same command again. Finished downloads are kept, so it continues where it stopped.
 - **For a big city, download the map first.** The free service isn't meant for that much data. Get a `.osm.pbf` file of the area from [BBBike](https://download.bbbike.org/osm/bbbike/) or [Geofabrik](https://download.geofabrik.de/), keep it in `.cache/`, and add `--extract .cache/NewYork.osm.pbf`.
 - Then set `style` in `place.json` to one from `packages/opencities/src/engine/styles.ts`, or add a new style there.
@@ -308,6 +313,7 @@ Each place can open with its own music. **Nobody has to add any.** A place witho
 | | What we look for |
 | --- | --- |
 | **Style** | Music the place is known for, such as mariachi for Mexico City. Cheerful or calm, and pleasant to hear again |
+| **Speed** | Slow is always fine. Never faster than 120 beats per minute, and no double-time drums that make a slower tune feel rushed |
 | **Different** | A rhythm, speed and group of instruments that no other place has. Listen to a few on the site first |
 | **Length** | About 2 minutes, and between 1:30 and 2:30 |
 | **Instrumental** | No singing, speech or sound effects |
