@@ -35,6 +35,14 @@ test("a building with only an address is found by any of its numbers", () => {
   assert.ok(says("The bakery at 14 Main St in Boston closed."));
   for (const page of ["The bakery at 114 Main St in Boston.", "The bakery at 14 Main St in Salem."]) assert.equal(says(page), undefined);
 });
+test("an address is found the way people there write it", () => {
+  const house = { address: "10-14 Berliner Straße", local: "Berliner Straße 10-14", city: "Dusseldorf, Germany", language: "en", town: "Düsseldorf" }, says = (page) => checked(reply({ about: "It was a bakery." }, page), house).about;
+  for (const page of ["Die Bäckerei, Berliner Straße 14, 40210 Düsseldorf.", "Die Bäckerei in der Berliner Str. 10 in Düsseldorf.", "The bakery at 14 Berliner Strasse in Dusseldorf."]) assert.ok(says(page), page);
+  for (const page of ["Die Bäckerei, Berliner Straße 114, Düsseldorf.", "Die Bäckerei, Berliner Straße 14, Köln.", "Die Bäckerei, Neue Berliner Allee 14, Düsseldorf."]) assert.equal(says(page), undefined, page);
+  assert.match(questionFor(house).query, /Berliner Straße 10-14, Dusseldorf/);
+  // Where the number comes first, the other order is someone else's.
+  assert.equal(checked(reply({ about: "It was a bakery." }, "Down Main Street 12 shops in Boston closed."), { address: "12 Main Street", local: "12 Main Street", city: "Boston, MA", language: "en" }).about, undefined);
+});
 test("a story and what is inside are checked one by one", () => {
   const got = checked(reply({ story: { title: "A crack", text: "The bell cracked in 1859." }, inside: [{ name: "The bell", text: "It weighs 99 tons." }, { name: "The clock", text: "Its hands are 14 feet long." }] }, "London: Big Ben cracked in 1859. Its hands are 14 feet long."), asked);
   assert.deepEqual(got, { story: { title: "A crack", text: "The bell cracked in 1859.", url: A }, inside: [{ name: "The clock", text: "Its hands are 14 feet long.", url: A }] });

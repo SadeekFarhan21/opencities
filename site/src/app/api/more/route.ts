@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { getCache } from "@vercel/functions";
-import { type About, pieceOf } from "@/lib/about";
+import { type About, addressAs, pieceOf } from "@/lib/about";
 import type { Listed } from "@/lib/brand";
 import { LANGUAGES } from "@/lib/language";
 import { askAgain, type Asked, canTell, checked, type Found, questionFor, type Reply, type Wild } from "@/lib/more";
@@ -14,7 +14,7 @@ const DAILY = Number(process.env.EXA_DAILY ?? 2000), DAY = 86400;
 /** Raise it when the question or the checks change, so old answers aren't used. */
 const VERSION = 7;
 /** The language of a country, for what its people call a city. */
-const SPOKEN: Record<string, string> = { fr: "fr", jp: "ja", de: "de", it: "it", es: "es", mx: "es", ar: "es", br: "pt", kr: "ko", cn: "zh", np: "ne" };
+const SPOKEN: Record<string, string> = { fr: "fr", jp: "ja", de: "de", it: "it", es: "es", mx: "es", ar: "es", br: "pt", kr: "ko", cn: "zh", np: "ne", pl: "pl", pt: "pt", il: "he", kz: "ru", fi: "fi", tr: "tr", id: "id", vn: "vi", ae: "ar", iq: "ar", eg: "ar", sa: "ar", ma: "ar", qa: "ar" };
 /** What Wikidata calls a building today, in English and in the language of its country. */
 async function namesFor(id: string | undefined, country: string, had?: string) {
   if (!/^Q\d+$/.test(id ?? "")) return [];
@@ -43,7 +43,7 @@ export async function GET(request: Request) {
   const wild = sights[building], fact = wild ?? facts[building], name = fact?.name, { address, near, area } = piece[building] ?? {};
   if (!name && !address) return no(404);
   const answer = (found: Found) => Response.json(found, { headers: { "Cache-Control": `public, max-age=3600, s-maxage=${keep(found)}` } });
-  const country = place.slice(0, 2), about: Asked = { name, address, near, area, city: [listed.name, listed.region, listed.country].filter(Boolean).join(", "), town: listed.names?.[SPOKEN[country]]?.name, language, known: Boolean(point || fact?.wikidata || fact?.website || piece[building]?.website), sight: wild?.kind };
+  const country = place.slice(0, 2), about: Asked = { name, address, local: addressAs(address, place), near, area, city: [listed.name, listed.region, listed.country].filter(Boolean).join(", "), town: listed.names?.[SPOKEN[country]]?.name, language, known: Boolean(point || fact?.wikidata || fact?.website || piece[building]?.website), sight: wild?.kind };
   if (!canTell(about)) return answer({ inside: [] });
   // Places with two names, such as "Sagarmatha (Everest)", kept empty answers until December 24, 2026, so theirs start again with a "b".
   const kept = getCache({ namespace: "exa" }), id = `${VERSION}${listed.name.includes("(") ? "b" : ""}-${place}-${building}-${language}`, before = await kept.get(id).catch(() => null) as Found | null;
