@@ -30,7 +30,8 @@ export function numbersOf(count: number, gone: number[] = []) {
 /** Divides a map into squares, so the ones in view can load first. They are tiles of the standard web map grid, so a spot has the same square on every map it is on. Busy areas get smaller squares. What is left over, such as streets and water, stays in `base`. */
 export function cut(data: SceneData, center: [lat: number, lon: number], tiles?: string[], known: (id: string | 0) => number = () => 0, stream = false): { base: SceneData; spots: Spot[]; rows: Map<string, Rows>; /** The detailed buildings, by map id. */ details: Map<string, Part[]> } {
   const light = lighten(data.parts ?? []);
-  const { flat, tiled } = tiles ? pitched(data.buildings, tiles) : { flat: data.buildings, tiled: [] as Part[] }, numbers = numbersOf(flat.length, data.gone);
+  // Numbers count along the whole list, before some buildings get a pitched roof, because `gone` does too.
+  const every = numbersOf(data.buildings.length, data.gone), { flat, numbers, tiled } = tiles ? pitched(data.buildings, tiles, every) : { flat: data.buildings, numbers: every, tiled: [] as Part[] };
   type Thing = { /** Its tile at the narrowest zoom. */ x: number; y: number; size: number; box: [number, number, number, number]; high: number; put: (rows: Rows, spot: Spot) => void };
   const things: Thing[] = [], finest = stream ? STREAM_NARROWEST : NARROWEST, wide = 111320 * 2 * Math.cos((center[0] * Math.PI) / 180);
   const add = (list: number[], step: number, high: number, size: number, put: Thing["put"]) => {

@@ -5,6 +5,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { buildingGeometry } from "../src/engine/build.ts";
 import { compact } from "../src/engine/corners.ts";
+import { applyEdits } from "../src/engine/data.ts";
 import { decksOf, groundOf } from "../src/engine/hills.ts";
 import { modelGeometry } from "../src/engine/models.ts";
 import { partGeometry, pitched } from "../src/engine/parts.ts";
@@ -29,8 +30,8 @@ const triangles = (list) => {
 
 for (const [id, style] of [["us/hanover", "newengland"], ["us/scottsdale", "desert"]]) test(`squares of ${id} hold exactly what the whole map draws`, () => {
   const data = bare(read(id)), look = STYLES[style], ground = groundOf(data.hills), known = () => 0, raised = { ground, banks: data.banks ?? (data.posts && []), posts: data.posts };
-  const { flat, tiled } = pitched(data.buildings, look.tiles), { base, spots, rows } = cut(data, centerOf(id), look.tiles);
-  const whole = [buildingGeometry({ ...data, buildings: flat }, ground, known, look.glass), partGeometry([...(data.parts ?? []), ...tiled], known, ground, look.glass), decksOf(data.decks ?? [], look.road, data.deckColors, raised)()];
+  const { flat, numbers, tiled } = pitched(data.buildings, look.tiles), { base, spots, rows } = cut(data, centerOf(id), look.tiles);
+  const whole = [buildingGeometry({ ...data, buildings: flat }, ground, known, look.glass, numbers), partGeometry([...(data.parts ?? []), ...tiled], known, ground, look.glass), decksOf(data.decks ?? [], look.road, data.deckColors, raised)()];
   const roads = decksOf(base.decks ?? [], look.road, base.deckColors, raised), pieces = spots.flatMap((s) => {
     const { b, p, t } = rows.get(s.key);
     return [buildingGeometry({ ...base, stadiums: [], buildings: b.map(([, ...r]) => r) }, ground, known, look.glass, b.map(([n]) => n)), partGeometry([...p, ...t], known, ground, look.glass), roads(s.d ?? [], s.o ?? [])];
@@ -58,6 +59,16 @@ test("smaller numbers keep positions and what picks a wall's look exact", () => 
 });
 
 test("buildings keep their numbers when others are taken out", () => assert.deepEqual(numbersOf(4, [0, 2, 3]), [1, 4, 5, 6]));
+
+test("a contributed building never changes the look of the others", () => {
+  const data = bare(read("us/hanover")), center = centerOf("us/hanover"), { tiles } = STYLES.newengland;
+  /** The number, roof and tile color of every building but one. */
+  const looks = (scene, but) => [...cut(scene, center, tiles).rows.values()].flatMap(({ b, t }) => [...b.map(([n, id]) => [id, n]), ...t.map((p) => [p[9], p[8], p[7]])]).filter(([id]) => id !== but).map(String).sort();
+  const id = data.buildings.find(([b]) => b)[0], section = { outline: [[0, 0], [0, 1e-4], [1e-4, 1e-4]].map(([y, x]) => [center[0] + y, center[1] + x]), top: 10 };
+  const drawn = applyEdits(data, { buildings: { [id]: { id, sections: [section] } }, businesses: [] }, center);
+  assert.equal(drawn.gone.length, 1);
+  assert.deepEqual(looks(drawn, id), looks(data, id));
+});
 
 test("squares of London hold every landmark once, just as the whole map draws it", () => {
   const { models } = read("gb/london"), { base, spots, rows } = cut({ ...bare(read("gb/london")), models }, centerOf("gb/london"), undefined, (id) => (id === models[0].id ? 2 : 0)), all = [...rows.values()], known = () => 0;

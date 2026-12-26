@@ -24,21 +24,21 @@ export function setBack(ring: THREE.Vector2[], free: boolean[], by: number) {
 }
 const LOOKS = [null, FACADE.glass, FACADE.ribbon, FACADE.plain, FACADE.punched];
 
-/** Gives small, simple, low buildings a pitched tile roof. Typical of the place, not recorded for each building. */
-export function pitched(buildings: [id: string | 0, height: number, ...ring: number[]][], tiles: string[]) {
-  const flat: typeof buildings = [], tiled: Part[] = [];
-  buildings.forEach((b, index) => {
-    const [id, height, ...numbers] = b, ring = pairs(numbers), area = Math.abs(THREE.ShapeUtils.area(ring));
+/** Gives small, simple, low buildings a pitched tile roof. Typical of the place, not recorded for each building. `every` holds the number of each building, and `numbers` those of the buildings that stay flat. */
+export function pitched(buildings: [id: string | 0, height: number, ...ring: number[]][], tiles: string[], every = buildings.map((_, i) => i)) {
+  const flat: typeof buildings = [], numbers: number[] = [], tiled: Part[] = [];
+  buildings.forEach((b, nth) => {
+    const index = every[nth], [id, height, ...outline] = b, ring = pairs(outline), area = Math.abs(THREE.ShapeUtils.area(ring));
     let long = 0, along = new THREE.Vector2(1, 0);
     ring.forEach((a, i) => { const d = ring[(i + 1) % ring.length].clone().sub(a), l = d.length(); if (l > long) [long, along] = [l, d.divideScalar(l)]; });
     const span = (axis: THREE.Vector2) => { const at = ring.map((p) => p.dot(axis)); return Math.max(...at) - Math.min(...at); };
     const [l, w] = [span(along), span(new THREE.Vector2(-along.y, along.x))], narrow = Math.min(l, w);
     // A ridge only fits an outline close to a rectangle.
-    if (height > 20 || area > 1100 || narrow > 26 || area < l * w * 0.78 || rollOf(index, 7) > 0.85) return void flat.push(b);
+    if (height > 20 || area > 1100 || narrow > 26 || area < l * w * 0.78 || rollOf(index, 7) > 0.85) { flat.push(b); numbers.push(index); return; }
     const rise = Math.round(Math.min(3.4, narrow * 0.2) * 2);
-    tiled.push([height + rise, 0, ROOF.point, rise, 0, 0, "", tiles[Math.floor(rollOf(index, 8) * tiles.length)], 100_000 + index, id, ...numbers]);
+    tiled.push([height + rise, 0, ROOF.point, rise, 0, 0, "", tiles[Math.floor(rollOf(index, 8) * tiles.length)], 100_000 + index, id, ...outline]);
   });
-  return { flat, tiled };
+  return { flat, numbers, tiled };
 }
 
 type Spot = readonly [x: number, y: number, up: number];
