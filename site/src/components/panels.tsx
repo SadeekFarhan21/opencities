@@ -6,12 +6,11 @@ import { type About, aboutBuilding } from "@/lib/about";
 import { type Listed, SITE } from "@/lib/brand";
 import { T, useText } from "./text";
 import { type Key, localeOf, unitsOf } from "@/lib/language";
+import { KINDS, kindOf } from "@/lib/kind";
 import { contributePrompt, usePrompt } from "@/lib/prompts";
-import WORDS from "@/i18n/en.json";
 import { Copy, Share } from "./copy";
 import { Hours, useOpen } from "./hours";
 import { Exa, useFound } from "./more";
-import { KINDS } from "./walk";
 import { Challenge } from "./challenge";
 import { Claims, useClaims } from "./claims";
 
@@ -32,7 +31,6 @@ export const ContributePanel = ({ subject, places }: { subject: string; places: 
 export const UsePanel = ({ place }: { place: Listed }) => { const text = useText(); return <Prompt title={text.t("use")} text={usePrompt(text, place)} />; };
 
 const ORDER = ["year", "height", "floors", "renovated", "material"], HIDDEN = ["architect", "style"], FACTS = new Set([...ORDER, "use", "address", "elevation"]), SOME = 5;
-const words = (s: string) => s.replaceAll("_", " ");
 const web = (u?: string) => (u && /^https?:\/\//.test(u) ? u : undefined);
 
 export function PickedPanel({ picked, place, children }: { picked: Picked; place: Listed; /** How the tour is going, on the page of a landmark. */ children?: React.ReactNode }) {
@@ -100,7 +98,7 @@ function Building({ picked: { facts: f, edit, id, at }, place }: { picked: Extra
   const text = useText(), { t, language } = text, [about, setAbout] = useState<About | null>(null), [all, setAll] = useState(false), open = useOpen(), found = useFound(place.id, id, Boolean(about && (f.name || about.address)));
   useEffect(() => { let here = true; void aboutBuilding(place.id, id).then((a) => { if (here) setAbout(a); }); return () => { here = false; }; }, [place.id, id]);
   const a = about ?? {}, given = edit?.facts ?? {}, named = edit?.name ?? f.name, name = named ?? a.address ?? t("unnamed");
-  const use = f.use && f.use !== "yes" ? (`use.${f.use}` in WORDS ? t(`use.${f.use}` as Key) : KINDS.includes(f.use) ? t(`shop.kind.${f.use}` as Key) : words(f.use)) : undefined;
+  const use = kindOf(f.use, text);
   // Only what a contributor checked, with its source. Everything else about a building comes from Exa when someone opens it, in their language.
   const rows = [...new Set([...ORDER, ...Object.keys(given)])].filter((k) => k in given && !HIDDEN.includes(k)).map((k): Row => ({ k, v: `${given[k].value}${k === "height" ? ` ${unitsOf(language)[0]}` : ""}`, from: given[k] }));
   const said = found && found !== "busy" && (found.about || found.surprise || found.story || found.inside.length), week = readHours(a.hours), [today, minute] = a.zone ? nowIn(a.zone) : [0, 0], now = week && a.zone ? openNow(week, [today, minute]) : null, inside = a.inside ?? [], address = given.address ? undefined : a.address;

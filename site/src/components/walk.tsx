@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { isGear, isRide, type Landmark, type PaintName, PAINTS, type Way, WAYS } from "opencities/engine";
 import { type CityView, type Options, neighborsOf, type Region, regions, type ShopCard, type Shown } from "opencities/engine";
 import type { Listed } from "@/lib/brand";
+import { KINDS } from "@/lib/kind";
 import type { Key } from "@/lib/language";
 import { goLive, LIVE, type Live, rememberLive, wantsLive } from "@/lib/live";
 import { EMOJI, OUTFITS, PEOPLE } from "opencities-live/rules";
@@ -365,7 +366,6 @@ function Move({ name, hint, icon, on, wide, busy, onPress, onRelease }: { name: 
   );
 }
 
-export const KINDS = ["restaurant", "cafe", "fast_food", "clothes", "convenience", "hairdresser", "bar", "beauty", "pub", "bank", "supermarket", "pharmacy", "bakery"];
 /** What the map records about a shop. Google Maps opens only when someone follows the link. */
 function Shop({ shop, onClose }: { shop: ShopCard; onClose: () => void }) {
   const { t } = useText(), open = useOpen(), { week, now } = shop;
